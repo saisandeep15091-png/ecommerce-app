@@ -1,4 +1,3 @@
-
 name: E-Commerce CI Pipeline
 
 on:
@@ -39,19 +38,46 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push backend
+      - name: Build backend image
         uses: docker/build-push-action@v6
         with:
           context: ./backend
           platforms: linux/amd64,linux/arm64
-          push: true
+          push: false
           tags: ghcr.io/saisandeep15091-png/ecommerce-backend:latest
+          outputs: type=docker,dest=/tmp/backend-image.tar
 
-      - name: Build and push frontend
+      - name: Load backend image
+        run: docker load --input /tmp/backend-image.tar
+
+      - name: Scan backend image
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: ghcr.io/saisandeep15091-png/ecommerce-backend:latest
+          severity: CRITICAL,HIGH
+          exit-code: '1'
+
+      - name: Build frontend image
         uses: docker/build-push-action@v6
         with:
           context: ./frontend
-          platforms: linux/amd64,linux/arm64
-          push: true
+          platforms: linux/amd64
+          push: false
           tags: ghcr.io/saisandeep15091-png/ecommerce-frontend:latest
+          outputs: type=docker,dest=/tmp/frontend-image.tar
 
+      - name: Load frontend image
+        run: docker load --input /tmp/frontend-image.tar
+
+      - name: Scan frontend image
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: ghcr.io/saisandeep15091-png/ecommerce-frontend:latest
+          severity: CRITICAL,HIGH
+          exit-code: '1'
+
+      - name: Push backend image
+        run: docker push ghcr.io/saisandeep15091-png/ecommerce-backend:latest
+
+      - name: Push frontend image
+        run: docker push ghcr.io/saisandeep15091-png/ecommerce-frontend:latest
